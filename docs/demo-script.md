@@ -7,6 +7,8 @@ About 20 minutes. The base stack (network, database, image) already exists. The 
 - [ ] `terraform -chdir=infra/base plan` shows no changes
 - [ ] `terraform -chdir=infra/app destroy`, then `apply` once as a rehearsal, then `destroy` again
 - [ ] The alarm email is confirmed
+- [ ] The Gmail add-on works. If the base stack was created again, update `API_URL` (see [the guide](gmail-addon.md))
+- [ ] A few prepared emails are in the demo mailbox, and no private email is visible
 
 ## 15 minutes before
 
@@ -33,7 +35,15 @@ The command ends only when both servers pass the health check, so the site is re
 3. Scan `samples/clean_newsletter.eml` to show a clean result.
 4. Open the history and refresh a few times. The server name at the bottom changes, the data stays the same.
 
-## 3. The five monitoring questions of the assignment
+## 3. The Gmail add-on
+
+1. Open a prepared email in Gmail and click the shield icon in the side panel.
+2. Click "Scan this email" and go through the result.
+3. Explain what happens: Google signs a token, API Gateway checks it, and a Lambda function runs the same detector.
+
+It does not need the app stack, so it also works while `apply` is still running.
+
+## 4. The five monitoring questions of the assignment
 
 | Question | Where |
 |---|---|
@@ -45,7 +55,7 @@ The command ends only when both servers pass the health check, so the site is re
 
 New metrics need a few minutes to appear. If a graph is still empty, use the [screenshots](screenshots/README.md).
 
-## 4. Break something
+## 5. Break something
 
 Stop the app on one server. The machine keeps running, so this shows why the ELB health check matters.
 
@@ -61,7 +71,7 @@ aws ssm send-command --profile phishing --instance-ids "$ID" --document-name AWS
 
 While you wait, tell the load test story from the [runbook](runbook.md): the first conclusion was wrong, and the metrics proved it.
 
-## 5. Clean up
+## 6. Clean up
 
 ```bash
 terraform -chdir=infra/app destroy

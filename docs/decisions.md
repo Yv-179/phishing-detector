@@ -65,7 +65,16 @@ Each decision with its reason, its price and what a production system would do d
 | Only the first `Authentication-Results` header is read | The last mail server adds it on top. Lower ones could be written by the attacker | Assumes that the last server adds this header |
 | A sender that was flagged before adds only 15 points | The sender address can be forged, so a real company could be marked because of a fake email | Weak signal |
 
+## Gmail add-on
+
+| Decision | Why | Price or limit |
+|---|---|---|
+| Google's signed token instead of a password | API Gateway checks it. There is no secret that can leak | Works only for people who installed the add-on |
+| Lambda instead of our servers | The first version used a VPC link and returned 503, because our load balancer is public. Lambda has fewer parts and works while the servers are off | Emails up to 4 MB |
+| Scans from Gmail are not saved | They are real private emails | They do not appear in the history |
+
+More in the [add-on guide](gmail-addon.md).
+
 ## Not done
 
 - **ElastiCache:** the database stayed below 36% CPU during the load tests, so a cache would add cost without solving a problem.
-- **Gmail add-on:** the time went to monitoring and failure tests, which are closer to the role.

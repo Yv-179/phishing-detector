@@ -8,6 +8,7 @@ A web application that scans an email for signs of phishing and explains its ris
 |---|---|
 | [Decisions](docs/decisions.md) | Why it is built this way, and what production would do differently |
 | [Runbook](docs/runbook.md) | Failures we caused on purpose, how they looked and how they were repaired |
+| [Gmail add-on](docs/gmail-addon.md) | Scan an email from inside Gmail: how it works and how to set it up |
 | [Demo script](docs/demo-script.md) | The live demo, step by step |
 | [Screenshots](docs/screenshots/README.md) | Dashboard, servers, alarms and the app |
 
@@ -29,6 +30,10 @@ flowchart TB
         end
     end
 
+    gmail["Gmail add-on"]
+    api["API Gateway<br/>checks the Google token"]
+    fn["Lambda<br/>same detector"]
+
     ecr["ECR<br/>container image"]
     secret["Secrets Manager<br/>database password"]
     cw["CloudWatch<br/>logs, metrics, dashboard, alarms"]
@@ -44,11 +49,14 @@ flowchart TB
     servers -.-> secret
     servers -.->|CloudWatch Agent| cw
     cw --> sns
+    gmail -->|HTTPS| api --> fn
+    fn -.-> cw
 ```
 
 - **Load balancer:** sends requests only to servers that pass the `/health` check.
 - **Servers:** run the app in a container. They are replaced automatically when they fail, and a third one starts when the average CPU passes 60%.
 - **Database:** keeps the scan history. Both servers read the same data.
+- **Gmail add-on:** scans the open email through its own small API. It does not touch the servers or the database, and saves nothing.
 - **Access:** only the load balancer can reach the servers, and only the servers can reach the database. There is no SSH, shell access goes through SSM Session Manager.
 
 ## What it detects
@@ -118,6 +126,8 @@ terraform -chdir=infra/base apply
 
 Confirm the subscription in the email from AWS Notifications, otherwise no alarm is delivered.
 
+The Gmail add-on is optional and needs a few steps in Google. See [its guide](docs/gmail-addon.md).
+
 **3. Build and push the image**
 
 ```bash
@@ -183,6 +193,7 @@ aws resourcegroupstaggingapi get-resources --profile phishing --region eu-north-
 |---|---|
 | `detector/` | The detection rules and the score, standard library only |
 | `app/` | FastAPI application, database access and logs |
+| `gmail-addon/`, `gmail_api/` | The Gmail add-on and its Lambda function |
 | `infra/base/`, `infra/app/` | Terraform |
 | `scripts/` | Push an image, send load |
 | `tests/`, `samples/` | Tests and sample emails |
