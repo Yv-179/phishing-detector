@@ -69,18 +69,6 @@ output "alerts_topic_arn" {
   value = aws_sns_topic.alerts.arn
 }
 
-output "gmail_api_id" {
-  value = one(aws_apigatewayv2_api.gmail[*].id)
-}
-
-output "gmail_authorizer_id" {
-  value = one(aws_apigatewayv2_authorizer.google[*].id)
-}
-
-output "api_security_group_id" {
-  value = one(aws_security_group.api[*].id)
-}
-
 output "gmail_api_url" {
   description = "Value for the script property API_URL of the Gmail add-on"
   value       = one([for api in aws_apigatewayv2_api.gmail : "${api.api_endpoint}/api/scan"])

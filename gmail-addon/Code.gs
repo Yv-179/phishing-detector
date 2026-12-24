@@ -5,7 +5,7 @@
  * The script property API_URL holds the address of the API (terraform output gmail_api_url).
  */
 
-const MAX_EMAIL_BYTES = 5 * 1024 * 1024; // same limit as the server
+const MAX_EMAIL_BYTES = 4 * 1024 * 1024; // Lambda accepts requests up to 6 MB, after encoding
 
 /** Runs when an email is opened. Shows the button and reads nothing. */
 function onMessageOpen() {
@@ -34,7 +34,7 @@ function scan(event) {
   GmailApp.setCurrentMessageAccessToken(event.gmail.accessToken);
   const raw = GmailApp.getMessageById(event.gmail.messageId).getRawContent();
   const bytes = Utilities.newBlob(raw).getBytes();
-  if (bytes.length > MAX_EMAIL_BYTES) throw new Error('This email is larger than 5 MB.');
+  if (bytes.length > MAX_EMAIL_BYTES) throw new Error('This email is larger than 4 MB.');
 
   const response = UrlFetchApp.fetch(url, {
     method: 'post',

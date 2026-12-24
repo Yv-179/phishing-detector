@@ -5,6 +5,7 @@
 !pyproject.toml
 !app
 !detector
+!gmail_api
 !samples
 !tests
 **/__pycache__

@@ -146,24 +146,3 @@ def test_log_line_is_json():
     record.fields = {"score": 40}
     entry = json.loads(JsonFormatter("server-1").format(record))
     assert (entry["event"], entry["score"], entry["server"]) == ("scan", 40, "server-1")
-
-
-def test_api_returns_the_report_and_saves_nothing(client, database):
-    raw = (SAMPLES / "phishing_paypal.eml").read_bytes()
-    report = client.post("/api/scan", content=raw).json()
-    assert (report["verdict"], report["score"], report["title"]) == ("phishing", 100, "Likely phishing")
-    assert report["categories"][0]["points"] == 45
-    assert report["categories"][0]["indicators"][0]["label"]
-    assert database.rows == []
-
-
-def test_api_works_without_the_database(client, database):
-    database.is_down = True
-    raw = (SAMPLES / "phishing_paypal.eml").read_bytes()
-    assert client.post("/api/scan", content=raw).json()["score"] == 100
-
-
-def test_api_errors_are_json(client):
-    empty = client.post("/api/scan", content=b"")
-    assert (empty.status_code, "error" in empty.json()) == (400, True)
-    assert client.post("/api/scan", content=b"a" * (MAX_EMAIL_BYTES + 20_000)).status_code == 413
