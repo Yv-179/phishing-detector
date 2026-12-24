@@ -1,11 +1,30 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Scan an email</h1>
-<p>Upload a saved email. You get a risk score and the reasons behind it.</p>
-<form class="upload" action="/scan" method="post" enctype="multipart/form-data">
-  <label for="file">Email file (.eml or .txt, up to 5 MB)</label>
-  <input id="file" name="file" type="file" accept=".eml,.txt,message/rfc822,text/plain" required>
-  <button type="submit">Scan email</button>
-</form>
-<p class="note">Links are never opened and attachments are never run. The email body is not saved.</p>
+<div class="scan">
+  <section>
+    <h1>Scan an email</h1>
+    <p class="lead">Upload a saved email to get a risk score and the evidence behind it.</p>
+    <form class="upload" action="/scan" method="post" enctype="multipart/form-data">
+      <label for="file">Email file</label>
+      <input id="file" name="file" type="file" accept=".eml,.txt,message/rfc822,text/plain"
+             aria-describedby="file-help" required>
+      <p id="file-help" class="note">Choose a file or drop it here. .eml or .txt, up to 5 MB.</p>
+      <button type="submit">Scan email</button>
+    </form>
+    <p class="note">Links are never opened, attachments are never run, and the email body is not saved.</p>
+  </section>
+
+  <section class="checks" aria-labelledby="checks-title">
+    <h2 id="checks-title">What is checked</h2>
+    <dl>
+      {% for key, (title, description) in categories.items() %}
+      <div>
+        <dt>{{ title }}<span class="points">up to {{ category_max[key] }}</span></dt>
+        <dd>{{ description }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    <p class="note">{{ thresholds.suspicious }} points is suspicious, {{ thresholds.phishing }} is phishing. One category alone never reaches {{ thresholds.phishing }}.</p>
+  </section>
+</div>
 {% endblock %}

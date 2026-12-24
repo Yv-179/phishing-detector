@@ -1,43 +1,59 @@
 {% extends "base.html" %}
-{% set titles = {
-  "phishing": "Likely phishing",
-  "suspicious": "Suspicious",
-  "clean": "No strong phishing signs",
-} %}
-{% block title %}{{ titles[scan.verdict] }} - Phishing Detector{% endblock %}
+{% set verdict = verdicts[scan.verdict] %}
+{% block title %}{{ verdict.title }} - Phishing Detector{% endblock %}
 {% block content %}
 {% if not saved %}
 <p class="warning" role="status">The history is unavailable, so this scan was not saved.</p>
 {% endif %}
+
 <section class="verdict {{ scan.verdict }}">
-  <h1>{{ titles[scan.verdict] }}</h1>
-  <p class="score"><strong>{{ scan.score }}</strong> / 100 risk score</p>
+  <p class="score"><strong>{{ scan.score }}</strong><span>of 100</span></p>
+  <div>
+    <h1>{{ verdict.title }}</h1>
+    <p>{{ verdict.advice }}</p>
+  </div>
 </section>
-<dl>
-  <dt>From</dt><dd>{{ scan.sender or "(no sender)" }}</dd>
-  <dt>Subject</dt><dd dir="auto">{{ scan.subject or "(no subject)" }}</dd>
+
+<figure class="scale {{ scan.verdict }}">
+  <svg viewBox="0 0 100 5" preserveAspectRatio="none" role="img"
+       aria-label="Risk score {{ scan.score }} of 100. {% for part in report %}{{ part.title }} {{ part.points }}. {% endfor %}">
+    <rect class="track" x="0" y="0" width="100" height="5"/>
+    {% for part in report if part.start < 100 %}
+    <rect class="part" x="{{ part.start }}" y="0" width="{{ [part.points, 100 - part.start] | min }}" height="5"/>
+    {% endfor %}
+    <line x1="{{ thresholds.suspicious }}" x2="{{ thresholds.suspicious }}" y1="0" y2="5"/>
+    <line x1="{{ thresholds.phishing }}" x2="{{ thresholds.phishing }}" y1="0" y2="5"/>
+  </svg>
+  <figcaption><span>Clean</span><span>{{ thresholds.suspicious }} Suspicious</span><span>{{ thresholds.phishing }} Phishing</span></figcaption>
+</figure>
+
+<dl class="facts">
+  <div><dt>From</dt><dd class="evidence">{{ scan.sender or "(no sender)" }}</dd></div>
+  <div><dt>Subject</dt><dd dir="auto">{{ scan.subject or "(no subject)" }}</dd></div>
+  <div><dt>File hash</dt><dd class="evidence" title="SHA-256: {{ scan.sha256 }}">{{ scan.sha256[:16] }}</dd></div>
 </dl>
-{% if scan.findings %}
-<h2>Detected indicators</h2>
-<div class="scroll">
-<table>
-  <thead><tr><th>Category</th><th>Indicator</th><th>Weight</th><th>Detail</th></tr></thead>
-  <tbody>
-  {% for finding in scan.findings %}
-  {% set category, weight = weights.get(finding.indicator, ("other", 0)) %}
-  <tr>
-    <td>{{ category }}</td>
-    <td>{{ finding.indicator | replace("_", " ") }}</td>
-    <td class="number">+{{ weight }}</td>
-    <td class="detail" dir="auto">{{ finding.detail }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-<p class="note">Each category has a maximum, so the score can be lower than the sum of the weights.</p>
+
+{% if report %}
+<h2>Evidence</h2>
+{% for part in report %}
+<section class="category">
+  <h3>{{ part.title }}<span class="points">{{ part.points }} of {{ part.maximum }} points</span></h3>
+  <ul>
+    {% for item in part.indicators %}
+    <li>
+      <span class="label">{{ item.label }}</span>
+      <span class="details">
+        {% for detail in item.details %}<span class="evidence" dir="auto">{{ detail }}</span>{% endfor %}
+      </span>
+      <span class="weight">+{{ item.weight }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+<p class="note">Each sign counts once and each category has a maximum, so many signs of one kind cannot decide alone.</p>
 {% else %}
-<p>No indicators were found. This does not prove that the email is safe.</p>
+<p>None of the checks found anything.</p>
 {% endif %}
-<p><a href="/">Scan another email</a></p>
+<p><a class="button" href="/">Scan another email</a></p>
 {% endblock %}

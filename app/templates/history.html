@@ -1,25 +1,27 @@
 {% extends "base.html" %}
 {% block title %}History - Phishing Detector{% endblock %}
 {% block content %}
-<h1>Latest scans</h1>
+<h1>Scan history</h1>
 {% if scans %}
-<div class="scroll">
+<p class="lead">The latest {{ scans | length }} scans, newest first.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scan history">
 <table>
-  <thead><tr><th>Time (UTC)</th><th>Verdict</th><th>Score</th><th>From</th><th>Subject</th></tr></thead>
+  <thead><tr><th>Verdict</th><th class="number">Score</th><th>From</th><th>Subject</th><th>Time (UTC)</th></tr></thead>
   <tbody>
   {% for scan in scans %}
   <tr>
-    <td><a href="/scans/{{ scan.id }}">{{ scan.scanned_at.strftime("%Y-%m-%d %H:%M") }}</a></td>
     <td><span class="tag {{ scan.verdict }}">{{ scan.verdict }}</span></td>
     <td class="number">{{ scan.score }}</td>
-    <td class="detail">{{ scan.sender or "(no sender)" }}</td>
-    <td class="detail" dir="auto">{{ scan.subject or "(no subject)" }}</td>
+    <td class="evidence">{{ scan.sender or "(no sender)" }}</td>
+    <td dir="auto">{{ scan.subject or "(no subject)" }}</td>
+    <td class="time"><a href="/scans/{{ scan.id }}">{{ scan.scanned_at.strftime("%Y-%m-%d %H:%M") }}</a></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
 {% else %}
-<p>No scans yet. <a href="/">Scan the first email</a>.</p>
+<p class="lead">Nothing here yet. Scanned emails appear in this list.</p>
+<p><a class="button" href="/">Scan an email</a></p>
 {% endif %}
 {% endblock %}

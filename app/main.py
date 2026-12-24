@@ -17,8 +17,9 @@ from app.config import load_settings
 from app.db import Database, DatabaseUnavailable
 from app.logs import log, setup_logging
 from app.passwords import password_source
+from app.presentation import CATEGORIES, VERDICTS, build_report
 from detector.analyzer import analyze
-from detector.scoring import WEIGHTS
+from detector.scoring import CATEGORY_MAX, PHISHING_THRESHOLD, SUSPICIOUS_THRESHOLD
 
 BASE = Path(__file__).parent
 MAX_EMAIL_BYTES = 5 * 1024 * 1024
@@ -50,12 +51,22 @@ def create_app(database: Database, server_name: str) -> FastAPI:
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
     templates = Jinja2Templates(directory=BASE / "templates")
-    templates.env.globals.update(server_name=server_name, weights=WEIGHTS)
+    templates.env.globals.update(
+        server_name=server_name,
+        verdicts=VERDICTS,
+        categories=CATEGORIES,
+        category_max=CATEGORY_MAX,
+        thresholds={"suspicious": SUSPICIOUS_THRESHOLD, "phishing": PHISHING_THRESHOLD},
+    )
 
     def error_page(request: Request, status: int, message: str):
         return templates.TemplateResponse(
             request, "error.html", {"message": message}, status_code=status
         )
+
+    def result_page(request: Request, scan: dict, saved: bool):
+        context = {"scan": scan, "saved": saved, "report": build_report(scan["findings"])}
+        return templates.TemplateResponse(request, "result.html", context)
 
     @app.middleware("http")
     async def handle_request(request: Request, call_next):
@@ -136,8 +147,7 @@ def create_app(database: Database, server_name: str) -> FastAPI:
             score=result.score, verdict=result.verdict,
         )
         if scan_id is None:
-            context = {"scan": result.to_dict(), "saved": False}
-            return templates.TemplateResponse(request, "result.html", context)
+            return result_page(request, result.to_dict(), saved=False)
         # Redirect, so refreshing the page does not scan and save again
         return RedirectResponse(f"/scans/{scan_id}", status_code=303)
 
@@ -146,7 +156,7 @@ def create_app(database: Database, server_name: str) -> FastAPI:
         record = database.get(scan_id)
         if record is None:
             raise HTTPException(404, "This scan does not exist.")
-        return templates.TemplateResponse(request, "result.html", {"scan": record, "saved": True})
+        return result_page(request, record, saved=True)
 
     @app.get("/history")
     def history(request: Request):

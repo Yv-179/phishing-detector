@@ -1,5 +1,7 @@
 # Phishing Detector
 
+[![Checks](https://github.com/Yv-179/phishing-detector/actions/workflows/checks.yml/badge.svg)](https://github.com/Yv-179/phishing-detector/actions/workflows/checks.yml)
+
 A web application that scans an email for signs of phishing and explains its risk score. It runs on AWS on two servers in two Availability Zones, is created with Terraform and is monitored with CloudWatch.
 
 | Document | Content |
@@ -93,6 +95,8 @@ Run all tests, including those that need a real PostgreSQL:
 ```bash
 docker compose run --build --rm tests
 ```
+
+GitHub runs the same tests on every push, together with Ruff, ShellCheck and `terraform validate`.
 
 ## Deploy to AWS
 

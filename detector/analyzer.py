@@ -2,7 +2,7 @@
 
 import hashlib
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Protocol
 
 from detector.attachments import check_attachments
@@ -50,7 +50,7 @@ def analyze(raw: bytes, history: History | None = None) -> ScanResult:
 
     score = score_findings(findings)
     return ScanResult(
-        scanned_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        scanned_at=datetime.now(UTC).isoformat(timespec="seconds"),
         sha256=sha256,
         sender=sender,
         subject=clean(email.subject),

@@ -55,13 +55,18 @@ WEIGHTS: dict[str, tuple[str, int]] = {
 }
 
 
-def score_findings(findings: list[Finding]) -> int:
-    """Return a risk score from 0 to 100."""
+def category_points(findings: list[Finding]) -> dict[str, int]:
+    """Return the points of each category, after applying its maximum."""
     totals = dict.fromkeys(CATEGORY_MAX, 0)
     for indicator in {finding.indicator for finding in findings}:
         category, weight = WEIGHTS[indicator]
         totals[category] += weight
-    return min(100, sum(min(total, CATEGORY_MAX[cat]) for cat, total in totals.items()))
+    return {category: min(total, CATEGORY_MAX[category]) for category, total in totals.items()}
+
+
+def score_findings(findings: list[Finding]) -> int:
+    """Return a risk score from 0 to 100."""
+    return min(100, sum(category_points(findings).values()))
 
 
 def verdict_for(score: int) -> str:

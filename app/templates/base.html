@@ -4,14 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Phishing Detector{% endblock %}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="/">Phishing Detector</a>
-    <nav><a href="/">Scan</a><a href="/history">History</a></nav>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/">
+        <img src="/static/icon.svg" alt="" width="28" height="28">Phishing Detector
+      </a>
+      <nav aria-label="Main">
+        <a href="/" {% if request.url.path == "/" %}aria-current="page"{% endif %}>Scan</a>
+        <a href="/history" {% if request.url.path == "/history" %}aria-current="page"{% endif %}>History</a>
+      </nav>
+    </div>
   </header>
-  <main>{% block content %}{% endblock %}</main>
-  <footer>Served by {{ server_name }}</footer>
+  <main id="content" class="wrap">{% block content %}{% endblock %}</main>
+  <footer class="wrap">Served by {{ server_name }}</footer>
 </body>
 </html>

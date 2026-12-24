@@ -76,7 +76,7 @@ def test_scan_is_saved_and_shown(client, database):
     raw = (SAMPLES / "phishing_paypal.eml").read_bytes()
     assert upload(client, raw, follow_redirects=False).headers["location"] == "/scans/1"
     page = client.get("/scans/1")
-    assert "Likely phishing" in page.text and "lookalike sender" in page.text
+    assert "Likely phishing" in page.text and "Lookalike sender domain" in page.text
     assert "service@paypa1.com" in client.get("/history").text
     assert "body" not in database.rows[0]
 

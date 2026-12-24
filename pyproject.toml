@@ -6,3 +6,14 @@ requires-python = ">=3.12"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"] # style, errors, imports, likely bugs, modern syntax, security
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"] # tests use assert and fake passwords
+"detector/wording.py" = ["E501"] # splitting the patterns would make them harder to read
