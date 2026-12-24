@@ -3,11 +3,13 @@
 import logging
 import time
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi import Path as PathParam
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -18,7 +20,7 @@ from app.db import Database, DatabaseUnavailable
 from app.logs import log, setup_logging
 from app.passwords import password_source
 from app.presentation import CATEGORIES, VERDICTS, build_report
-from detector.analyzer import analyze
+from detector.analyzer import ScanResult, analyze
 from detector.scoring import CATEGORY_MAX, PHISHING_THRESHOLD, SUSPICIOUS_THRESHOLD
 
 BASE = Path(__file__).parent
@@ -68,6 +70,23 @@ def create_app(database: Database, server_name: str) -> FastAPI:
         context = {"scan": scan, "saved": saved, "report": build_report(scan["findings"])}
         return templates.TemplateResponse(request, "result.html", context)
 
+    def scan_email(raw: bytes, *, source: str, save: bool) -> tuple[ScanResult, int | None]:
+        if not raw.strip():
+            raise HTTPException(400, "Choose an email file that is not empty.")
+        try:
+            result = analyze(raw, database)
+            scan_id = database.save(result) if save else None
+        except DatabaseUnavailable as error:
+            # Scanning is the main job, so it keeps working without the history
+            log(logging.ERROR, "scan_not_saved", reason=str(error))
+            result, scan_id = analyze(raw), None
+
+        log(
+            logging.INFO, "scan", source=source, scan_id=scan_id, sha256=result.sha256,
+            score=result.score, verdict=result.verdict,
+        )
+        return result, scan_id
+
     @app.middleware("http")
     async def handle_request(request: Request, call_next):
         """Limit the upload size, log every request and add security headers."""
@@ -97,6 +116,8 @@ def create_app(database: Database, server_name: str) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, error: HTTPException):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"error": str(error.detail)}, status_code=error.status_code)
         return error_page(request, error.status_code, str(error.detail))
 
     @app.exception_handler(DatabaseUnavailable)
@@ -131,25 +152,27 @@ def create_app(database: Database, server_name: str) -> FastAPI:
     @app.post("/scan")
     def scan(request: Request, file: Annotated[UploadFile | None, File()] = None):
         raw = file.file.read() if file else b""
-        if not raw.strip():
-            raise HTTPException(400, "Choose an email file that is not empty.")
-
-        try:
-            result = analyze(raw, database)
-            scan_id = database.save(result)
-        except DatabaseUnavailable as error:
-            # Scanning is the main job, so it keeps working without the history
-            log(logging.ERROR, "scan_not_saved", reason=str(error))
-            result, scan_id = analyze(raw), None
-
-        log(
-            logging.INFO, "scan", scan_id=scan_id, sha256=result.sha256,
-            score=result.score, verdict=result.verdict,
-        )
+        result, scan_id = scan_email(raw, source="web", save=True)
         if scan_id is None:
             return result_page(request, result.to_dict(), saved=False)
         # Redirect, so refreshing the page does not scan and save again
         return RedirectResponse(f"/scans/{scan_id}", status_code=303)
+
+    @app.post("/api/scan")
+    async def api_scan(request: Request):
+        """Scan a raw email and return JSON. Used by the Gmail add-on.
+
+        These are real private emails, so nothing about them is saved in the history.
+        """
+        raw = await request.body()
+        result, _ = await run_in_threadpool(scan_email, raw, source="gmail", save=False)
+        findings = result.to_dict()["findings"]
+        return {
+            "score": result.score,
+            "verdict": result.verdict,
+            **VERDICTS[result.verdict],
+            "categories": [asdict(category) for category in build_report(findings)],
+        }
 
     @app.get("/scans/{scan_id}")
     def show_scan(request: Request, scan_id: Annotated[int, PathParam(ge=1, le=MAX_ID)]):

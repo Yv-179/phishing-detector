@@ -47,3 +47,9 @@ variable "db_multi_az" {
   type        = bool
   default     = false
 }
+
+variable "gmail_addon_audience" {
+  description = "OAuth client ID of the Gmail add-on, printed by printAudience in Code.gs. Leave out to turn the add-on off"
+  type        = string
+  default     = null
+}
