@@ -66,7 +66,8 @@ Started with "Reboot with failover". The primary moved from `eu-north-1a` to `eu
 - **Symptoms:** two history requests hung for 8 seconds. No alarm.
 - **What happens:** RDS points the same DNS name to the standby. The app opens new connections to it.
 - **Action:** none.
-- **Follow-up:** the app now gives up on dead connections after 5 seconds (`tcp_user_timeout`).
+- **Found later in the log:** the client gave up after 8 seconds, but on the servers the two requests stayed open for 16 minutes (`duration_ms` of 963,383 and 960,990), waiting on connections to the old primary.
+- **Follow-up:** the app now gives up on dead connections after 5 seconds (`tcp_user_timeout`). This was not tested with a second failover yet.
 
 ## 5. High load
 

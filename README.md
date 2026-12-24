@@ -42,6 +42,7 @@ This runs every test, including the ones that need a real PostgreSQL.
 ## Operations
 
 - [Runbook](docs/runbook.md): failures we caused on purpose, what they looked like and how they were repaired
+- [Screenshots](docs/screenshots/README.md) of the dashboard, the servers and the app
 - `scripts/load_test.sh`: send load to the site on AWS
 
 ## How the score works
