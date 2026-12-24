@@ -2,7 +2,7 @@
 # Runs once, on the first boot of each server. Output: /var/log/cloud-init-output.log
 set -euo pipefail
 
-dnf install -y docker
+dnf install -y docker amazon-cloudwatch-agent
 systemctl enable --now docker
 
 # IMDSv2: a token is needed to read the instance details
@@ -29,3 +29,10 @@ docker run -d --name app --restart always \
   --env SERVER_NAME="$SERVER_NAME" \
   --env LOG_FILE=/var/log/phishing/app.log \
   ${image}
+
+# Last on purpose: a monitoring problem must not stop the application from starting
+AGENT=/opt/aws/amazon-cloudwatch-agent
+cat > $AGENT/etc/config.json <<'CONFIG'
+${agent_config}
+CONFIG
+$AGENT/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:$AGENT/etc/config.json

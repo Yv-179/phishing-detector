@@ -31,8 +31,8 @@ variable "allowed_cidrs" {
   }
 }
 
-variable "budget_email" {
-  description = "Address that receives budget alerts"
+variable "alert_email" {
+  description = "Address that receives budget alerts and CloudWatch alarms"
   type        = string
 }
 

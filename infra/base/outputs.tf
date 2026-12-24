@@ -64,3 +64,7 @@ output "db_secret_arn" {
   description = "Where the password is stored, not the password itself"
   value       = aws_db_instance.main.master_user_secret[0].secret_arn
 }
+
+output "alerts_topic_arn" {
+  value = aws_sns_topic.alerts.arn
+}
