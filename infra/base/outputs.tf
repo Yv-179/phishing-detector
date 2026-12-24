@@ -1,0 +1,46 @@
+# Read by the app stack
+
+output "vpc_id" {
+  value = aws_vpc.main.id
+}
+
+output "public_subnet_ids" {
+  value = aws_subnet.public[*].id
+}
+
+output "alb_security_group_id" {
+  value = aws_security_group.alb.id
+}
+
+output "app_security_group_id" {
+  value = aws_security_group.app.id
+}
+
+output "app_port" {
+  value = local.app_port
+}
+
+output "ecr_repository_url" {
+  value = aws_ecr_repository.app.repository_url
+}
+
+output "ecr_repository_arn" {
+  value = aws_ecr_repository.app.arn
+}
+
+output "db_identifier" {
+  value = aws_db_instance.main.identifier
+}
+
+output "db_host" {
+  value = aws_db_instance.main.address
+}
+
+output "db_name" {
+  value = aws_db_instance.main.db_name
+}
+
+output "db_secret_arn" {
+  description = "Where the password is stored, not the password itself"
+  value       = aws_db_instance.main.master_user_secret[0].secret_arn
+}
