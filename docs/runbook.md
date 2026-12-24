@@ -32,7 +32,7 @@ aws ssm start-session --profile phishing --target INSTANCE_ID
 | App stopped on one server | 13 of 699 | about 3.5 minutes | Auto Scaling |
 | Database blocked | history only, scanning worked | after the rule was restored | `terraform apply` |
 | Database failover | 2 of 752 | about 1 minute | RDS Multi-AZ |
-| Load, 450 requests per second | 0 of 188,894 | not needed | see below |
+| High load, 1,139 requests per second | 0 of 546,630 | third server after about 6 minutes | Auto Scaling |
 
 ## 1. A server is terminated
 
@@ -70,13 +70,33 @@ Started with "Reboot with failover". The primary moved from `eu-north-1a` to `eu
 
 ## 5. High load
 
-- **Symptoms:** CPU stopped at 52% and the third server did not start, although the load was high.
-- **Cause:** the app ran as one Python process, which mostly uses one of the two CPU cores. The average could hardly reach the 60% scaling target.
-- **Follow-up:** the app now runs two processes, one per core.
-- **Repeat the test:** `scripts/load_test.sh 420 100`
+- **Symptoms:** Requests per minute and Server CPU rise together, then Healthy servers rises to 3. Alarm `cpu-high` after 5 minutes above 80%.
+- **Action:** none, unless `cpu-high` stays on with 3 servers. Then raise `max_servers` or use a larger instance type.
+- **Repeat the test:** `scripts/load_test.sh 480 300`
+
+| Time | Event |
+|---|---|
+| 19:46:51 | Load starts, CPU rises to 77-86% |
+| 19:50:29 | The scaling alarm starts, after 3 minutes above 60% |
+| 19:50:39 | The third server starts |
+| 19:52:41 | The third server is healthy. CPU drops to 73% although traffic grows |
+
+We needed three attempts, and the first conclusion was wrong:
+
+| Attempt | Requests per second | CPU | Server response (median) | Third server |
+|---|---|---|---|---|
+| 1 process, 100 connections | 450 | up to 52% | 16-34 ms | no |
+| 2 processes, 100 connections | 603 | up to 52% | 16-20 ms | no |
+| 2 processes, 300 connections | 1,139 | up to 86% | not measured | yes |
+
+- **First conclusion:** one Python process cannot use both CPU cores, so the 60% target is out of reach. A local test showed that one process stops at about 65% of two cores, so we moved to two processes.
+- **What the second attempt showed:** CPU stopped at the same level. The servers answered in 17 ms, but a request took 154 ms because of the distance to the region. With 100 connections, the computer that sent the load was the limit, not the servers.
+- **Lesson:** before blaming the servers, compare the response time measured by the load balancer with the time measured by the client.
+- Two processes are still better: at about 590 requests per second the median server response was 17 ms instead of 29 ms.
 
 ## Known limits of the monitoring
 
+- **Scaling is slow by design.** A new server helped only 6 minutes after the load started. Short peaks must be handled by the servers that already run.
 - **Alarms are late.** The email arrived 2.5 to 3 minutes after the failure, when the replacement server was almost ready. The load balancer publishes metrics once a minute, and CloudWatch needs time to evaluate them.
 - **The database alarm depends on traffic.** It counts errors in the log, so without requests it returns to OK while the database is still down. A scheduled check of `/ready` would fix this.
 - **After the app stack is created, 8 emails with `OK` arrive.** This is the first state of each alarm, not a failure.
