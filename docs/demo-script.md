@@ -29,8 +29,9 @@ The command ends only when both servers pass the health check, so the site is re
 ## 2. The application
 
 1. Open the URL from the output and scan `samples/phishing_paypal.eml`. Go through the reasons.
-2. Scan `samples/clean_newsletter.eml` to show a clean result.
-3. Open the history and refresh a few times. The server name at the bottom changes, the data stays the same.
+2. Scan `samples/phishing_invoice_attachment.eml` to show the attachment check.
+3. Scan `samples/clean_newsletter.eml` to show a clean result.
+4. Open the history and refresh a few times. The server name at the bottom changes, the data stays the same.
 
 ## 3. The five monitoring questions of the assignment
 

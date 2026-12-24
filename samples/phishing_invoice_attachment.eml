@@ -12,4 +12,9 @@ Content-Type: text/plain; charset="utf-8"
 The invoice is attached. Open it today to avoid legal action.
 
 --sample-boundary
+Content-Type: application/vnd.ms-word.document.macroEnabled.12
+Content-Disposition: attachment; filename="invoice.docm"
+
+This is harmless sample text, not a real document with macros.
+
 --sample-boundary--

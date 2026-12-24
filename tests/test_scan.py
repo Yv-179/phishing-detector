@@ -15,7 +15,7 @@ SAMPLES = Path(__file__).parent.parent / "samples"
 
 @pytest.mark.parametrize("filename, verdict", [
     ("phishing_paypal.eml", "phishing"),
-    ("phishing_invoice_attachment.eml", "suspicious"),  # the sample has no attachment part
+    ("phishing_invoice_attachment.eml", "phishing"),
     ("suspicious_short_link.txt", "suspicious"),
     ("clean_newsletter.eml", "clean"),
 ])
