@@ -10,6 +10,8 @@ from detector.models import Attachment, Link, ParsedEmail
 
 URL_PATTERN = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 AUTH_PATTERN = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
+# Header parsing gets very slow on huge values, which could be used to block the server
+MAX_HEADER_LENGTH = 4000
 EMAIL_HEADERS = ("From", "To", "Subject", "Received", "Reply-To", "MIME-Version")
 
 
@@ -98,11 +100,14 @@ def parse_email(raw: bytes) -> ParsedEmail:
 
 
 def _header(message: EmailMessage, name: str) -> str:
+    raw = next((str(v) for key, v in message.raw_items() if key.lower() == name.lower()), "")
+    if len(raw) > MAX_HEADER_LENGTH:
+        half = MAX_HEADER_LENGTH // 2
+        return f"{raw[:half]} {raw[-half:]}"  # keep the end: the sender address is there
     try:
         return str(message.get(name, ""))
     except Exception:  # the stdlib parser can raise many error types on malformed headers
-        raw = (value for key, value in message.raw_items() if key.lower() == name.lower())
-        return str(next(raw, ""))
+        return raw
 
 
 def _auth_results(message: EmailMessage) -> dict[str, str]:

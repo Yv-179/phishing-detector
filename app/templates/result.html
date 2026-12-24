@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set titles = {
+  "phishing": "Likely phishing",
+  "suspicious": "Suspicious",
+  "clean": "No strong phishing signs",
+} %}
+{% block title %}{{ titles[scan.verdict] }} - Phishing Detector{% endblock %}
+{% block content %}
+{% if not saved %}
+<p class="warning" role="status">The history is unavailable, so this scan was not saved.</p>
+{% endif %}
+<section class="verdict {{ scan.verdict }}">
+  <h1>{{ titles[scan.verdict] }}</h1>
+  <p class="score"><strong>{{ scan.score }}</strong> / 100 risk score</p>
+</section>
+<dl>
+  <dt>From</dt><dd>{{ scan.sender or "(no sender)" }}</dd>
+  <dt>Subject</dt><dd dir="auto">{{ scan.subject or "(no subject)" }}</dd>
+</dl>
+{% if scan.findings %}
+<h2>Detected indicators</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Category</th><th>Indicator</th><th>Weight</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for finding in scan.findings %}
+  {% set category, weight = weights.get(finding.indicator, ("other", 0)) %}
+  <tr>
+    <td>{{ category }}</td>
+    <td>{{ finding.indicator | replace("_", " ") }}</td>
+    <td class="number">+{{ weight }}</td>
+    <td class="detail" dir="auto">{{ finding.detail }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="note">Each category has a maximum, so the score can be lower than the sum of the weights.</p>
+{% else %}
+<p>No indicators were found. This does not prove that the email is safe.</p>
+{% endif %}
+<p><a href="/">Scan another email</a></p>
+{% endblock %}

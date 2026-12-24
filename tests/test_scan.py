@@ -1,5 +1,6 @@
 """End-to-end tests: raw email bytes in, verdict and history out."""
 
+import time
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -74,6 +75,14 @@ def test_base64_html_body_is_decoded():
 ])
 def test_broken_input_does_not_crash(raw):
     assert analyze(raw).verdict == "clean"
+
+
+def test_huge_sender_name_is_fast_and_keeps_the_address():
+    raw = b"From: " + b"a" * 200_000 + b" <service@paypa1.com>\r\n\r\nHello"
+    started = time.perf_counter()
+    result = analyze(raw)
+    assert time.perf_counter() - started < 2
+    assert result.sender == "service@paypa1.com"
 
 
 def test_history_flags_a_new_email_from_a_known_bad_sender(tmp_path):

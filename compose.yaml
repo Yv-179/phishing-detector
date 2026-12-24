@@ -1,0 +1,45 @@
+services:
+  app:
+    build:
+      context: .
+      target: production
+    environment: &db-settings
+      DB_HOST: db
+      DB_NAME: phishing
+      DB_USER: phishing
+      DB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env and set DB_PASSWORD}
+      DB_SSLMODE: disable # local network only, AWS uses "require"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: phishing
+      POSTGRES_USER: phishing
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env and set DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phishing -d phishing"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    environment:
+      <<: *db-settings
+      RUN_DB_TESTS: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

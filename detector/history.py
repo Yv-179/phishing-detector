@@ -1,4 +1,4 @@
-"""Scan history in a local JSON Lines file. Phase 2 replaces it with PostgreSQL."""
+"""Scan history in a local JSON Lines file. Used by the CLI; the web app uses PostgreSQL."""
 
 import json
 from pathlib import Path

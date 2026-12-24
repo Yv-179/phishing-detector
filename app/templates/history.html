@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}History - Phishing Detector{% endblock %}
+{% block content %}
+<h1>Latest scans</h1>
+{% if scans %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Time (UTC)</th><th>Verdict</th><th>Score</th><th>From</th><th>Subject</th></tr></thead>
+  <tbody>
+  {% for scan in scans %}
+  <tr>
+    <td><a href="/scans/{{ scan.id }}">{{ scan.scanned_at.strftime("%Y-%m-%d %H:%M") }}</a></td>
+    <td><span class="tag {{ scan.verdict }}">{{ scan.verdict }}</span></td>
+    <td class="number">{{ scan.score }}</td>
+    <td class="detail">{{ scan.sender or "(no sender)" }}</td>
+    <td class="detail" dir="auto">{{ scan.subject or "(no subject)" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>No scans yet. <a href="/">Scan the first email</a>.</p>
+{% endif %}
+{% endblock %}
