@@ -3,7 +3,6 @@
 import json
 import logging
 from datetime import datetime, timezone
-from logging.handlers import RotatingFileHandler
 
 logger = logging.getLogger("phishing")
 
@@ -29,9 +28,8 @@ class JsonFormatter(logging.Formatter):
 def setup_logging(server_name: str, log_file: str | None) -> None:
     handlers: list[logging.Handler] = [logging.StreamHandler()]
     if log_file:
-        handlers.append(
-            RotatingFileHandler(log_file, maxBytes=10_000_000, backupCount=3, encoding="utf-8")
-        )
+        # Several processes append to this file. The server rotates it (see user_data.sh)
+        handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
     for handler in handlers:
         handler.setFormatter(JsonFormatter(server_name))
     logging.basicConfig(level=logging.INFO, handlers=handlers, force=True)

@@ -35,6 +35,7 @@ class Database:
                 "sslmode": settings.db_sslmode,
                 "sslrootcert": settings.db_sslrootcert,
                 "connect_timeout": 3,
+                "tcp_user_timeout": 5000,  # give up on a dead connection, for example after a failover
                 "options": "-c statement_timeout=5000",
                 "row_factory": dict_row,
             }

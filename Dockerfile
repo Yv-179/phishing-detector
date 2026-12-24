@@ -26,5 +26,6 @@ EXPOSE 8000
 # Our own JSON request log replaces the uvicorn access log
 # Keep-alive is longer than the 60 seconds of the load balancer. Otherwise the server could
 # close a connection just as the load balancer reuses it, and users would get a 502.
+# Two processes, because one Python process mostly uses one of the two CPU cores.
 CMD ["uvicorn", "app.main:build_app", "--factory", "--host", "0.0.0.0", "--port", "8000", \
-     "--no-access-log", "--timeout-keep-alive", "65"]
+     "--no-access-log", "--timeout-keep-alive", "65", "--workers", "2"]

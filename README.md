@@ -39,6 +39,11 @@ docker compose run --build --rm tests
 
 This runs every test, including the ones that need a real PostgreSQL.
 
+## Operations
+
+- [Runbook](docs/runbook.md): failures we caused on purpose, what they looked like and how they were repaired
+- `scripts/load_test.sh`: send load to the site on AWS
+
 ## How the score works
 
 - Every indicator has a weight, listed in `detector/scoring.py`.

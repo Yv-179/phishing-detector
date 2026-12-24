@@ -13,6 +13,15 @@ SERVER_NAME="$(metadata instance-id) ($(metadata placement/availability-zone))"
 
 # The container runs as user 10001 and writes its log here
 install -d -o 10001 -g root -m 750 /var/log/phishing
+cat > /etc/logrotate.d/phishing <<'ROTATE'
+/var/log/phishing/app.log {
+  su root root
+  size 50M
+  rotate 2
+  copytruncate
+  missingok
+}
+ROTATE
 
 aws ecr get-login-password --region ${region} |
   docker login --username AWS --password-stdin ${registry}
