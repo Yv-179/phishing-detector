@@ -1,4 +1,5 @@
-FROM python:3.13-slim AS base
+# Alpine has no perl and few system tools, so fewer known vulnerabilities than Debian
+FROM python:3.13-alpine AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 COPY requirements.txt .
@@ -17,7 +18,7 @@ COPY tests tests
 CMD ["pytest", "-q", "-p", "no:cacheprovider"]
 
 FROM base AS production
-RUN useradd --system --uid 10001 app
+RUN adduser -S -u 10001 app
 USER app
 EXPOSE 8000
 # Our own JSON request log replaces the uvicorn access log
