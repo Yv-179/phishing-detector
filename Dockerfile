@@ -2,6 +2,8 @@
 FROM python:3.13-alpine AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
+# Security fixes that are newer than the base image
+RUN apk upgrade --no-cache
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 # Certificate authority of RDS in our region, to verify the database server
