@@ -1,0 +1,25 @@
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org
+From: "Example Weekly" <news@example.org>
+Reply-To: editor@mail.example.org
+To: user@example.com
+Subject: This week in cloud monitoring
+Date: Thu, 24 Dec 2026 09:00:00 +0200
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample-boundary"
+
+--sample-boundary
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+<p>Hi Dana,</p>
+<p>Here is the new article: <a href="https://www.example.org/articles/alarms">example.org/articles/alarms</a></p>
+<p>The <a href="https://files.example.org/checklist.pdf">checklist.pdf</a> is also attached.</p>
+</body></html>
+
+--sample-boundary
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="checklist.pdf"
+
+Sample text in place of a real PDF.
+
+--sample-boundary--

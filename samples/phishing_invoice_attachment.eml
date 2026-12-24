@@ -1,0 +1,15 @@
+Authentication-Results: mx.example.com; spf=softfail smtp.mailfrom=example.org; dmarc=fail header.from=example.org
+From: "Accounting" <billing@example.org>
+To: user@example.com
+Subject: Final notice: unpaid invoice
+Date: Thu, 24 Dec 2026 11:00:00 +0200
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample-boundary"
+
+--sample-boundary
+Content-Type: text/plain; charset="utf-8"
+
+The invoice is attached. Open it today to avoid legal action.
+
+--sample-boundary
+--sample-boundary--
