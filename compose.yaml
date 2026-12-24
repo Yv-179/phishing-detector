@@ -8,7 +8,7 @@ services:
       DB_NAME: phishing
       DB_USER: phishing
       DB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env and set DB_PASSWORD}
-      DB_SSLMODE: disable # local network only, AWS uses "require"
+      DB_SSLMODE: disable # local network only, AWS uses "verify-full"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

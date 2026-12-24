@@ -3,6 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Certificate authority of RDS in our region, to verify the database server
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/eu-north-1/eu-north-1-bundle.pem rds-ca.pem
 COPY detector detector
 COPY app app
 
@@ -19,4 +21,7 @@ RUN useradd --system --uid 10001 app
 USER app
 EXPOSE 8000
 # Our own JSON request log replaces the uvicorn access log
-CMD ["uvicorn", "app.main:build_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# Keep-alive is longer than the 60 seconds of the load balancer. Otherwise the server could
+# close a connection just as the load balancer reuses it, and users would get a 502.
+CMD ["uvicorn", "app.main:build_app", "--factory", "--host", "0.0.0.0", "--port", "8000", \
+     "--no-access-log", "--timeout-keep-alive", "65"]

@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 from app.config import load_settings
 from app.db import Database, DatabaseUnavailable
 from app.logs import log, setup_logging
+from app.passwords import password_source
 from detector.analyzer import analyze
 from detector.scoring import WEIGHTS
 
@@ -35,7 +36,7 @@ def build_app() -> FastAPI:
     """Entry point for uvicorn."""
     settings = load_settings()
     setup_logging(settings.server_name, settings.log_file)
-    return create_app(Database(settings), settings.server_name)
+    return create_app(Database(settings, password_source(settings)), settings.server_name)
 
 
 def create_app(database: Database, server_name: str) -> FastAPI:

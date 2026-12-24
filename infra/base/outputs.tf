@@ -1,5 +1,21 @@
 # Read by the app stack
 
+output "name" {
+  value = var.name
+}
+
+output "region" {
+  value = var.region
+}
+
+output "aws_profile" {
+  value = var.aws_profile
+}
+
+output "account_id" {
+  value = var.account_id
+}
+
 output "vpc_id" {
   value = aws_vpc.main.id
 }
@@ -38,6 +54,10 @@ output "db_host" {
 
 output "db_name" {
   value = aws_db_instance.main.db_name
+}
+
+output "db_user" {
+  value = aws_db_instance.main.username
 }
 
 output "db_secret_arn" {

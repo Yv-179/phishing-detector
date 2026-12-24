@@ -1,6 +1,6 @@
 """PostgreSQL storage for scan history."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -21,20 +21,26 @@ class DatabaseUnavailable(Exception):
 
 
 class Database:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, get_password: Callable[[], str]) -> None:
         self._schema_ready = False
-        self._pool = ConnectionPool(
-            kwargs={
+
+        def connection_options() -> dict:
+            """Called for every new connection, so a rotated password is picked up."""
+            return {
                 "host": settings.db_host,
                 "port": settings.db_port,
                 "dbname": settings.db_name,
                 "user": settings.db_user,
-                "password": settings.db_password,
+                "password": get_password(),
                 "sslmode": settings.db_sslmode,
+                "sslrootcert": settings.db_sslrootcert,
                 "connect_timeout": 3,
                 "options": "-c statement_timeout=5000",
                 "row_factory": dict_row,
-            },
+            }
+
+        self._pool = ConnectionPool(
+            kwargs=connection_options,
             min_size=1,
             max_size=5,
             timeout=3,  # fail fast instead of keeping users waiting

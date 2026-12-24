@@ -34,7 +34,7 @@ def settings():
 
 @pytest.fixture
 def database(settings):
-    db = Database(settings)
+    db = Database(settings, lambda: settings.db_password)
     db.open()
     yield db
     db.close()
@@ -64,7 +64,7 @@ def test_unusual_characters_can_be_saved(database):
 
 
 def test_two_servers_can_start_together(settings):
-    servers = [Database(settings) for _ in range(4)]
+    servers = [Database(settings, lambda: settings.db_password) for _ in range(4)]
     for server in servers:
         server.open()
     with ThreadPoolExecutor() as executor:
@@ -74,8 +74,49 @@ def test_two_servers_can_start_together(settings):
 
 
 def test_unreachable_database_fails_fast(settings):
-    database = Database(replace(settings, db_port=1))
+    database = Database(replace(settings, db_port=1), lambda: "")
     database.open()
     with pytest.raises(DatabaseUnavailable):
         database.ping()
+    database.close()
+
+
+def test_rotated_password_is_picked_up(settings):
+    """RDS changes the password while the app runs. New connections must use the new one."""
+    secret = {"password": "old-value"}
+    with psycopg.connect(
+        host=settings.db_host, dbname=settings.db_name, user=settings.db_user,
+        password=settings.db_password, sslmode=settings.db_sslmode, autocommit=True,
+    ) as admin:
+        admin.execute("DROP ROLE IF EXISTS rotation_test")
+        admin.execute("CREATE ROLE rotation_test LOGIN SUPERUSER PASSWORD 'old-value'")
+        database = Database(replace(settings, db_user="rotation_test"), lambda: secret["password"])
+        try:
+            database.open()
+            database.ping()
+
+            admin.execute("ALTER ROLE rotation_test PASSWORD 'new-value'")
+            secret["password"] = "new-value"
+            admin.execute(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                "WHERE usename = 'rotation_test'"
+            )
+            database.ping()
+        finally:
+            database.close()
+            admin.execute("DROP OWNED BY rotation_test")
+            admin.execute("DROP ROLE rotation_test")
+
+
+def test_secrets_manager_outage_is_temporary(settings):
+    answers = iter([RuntimeError("Secrets Manager is down")])
+
+    def get_password():
+        for error in answers:
+            raise error
+        return settings.db_password
+
+    database = Database(settings, get_password)
+    database.open()
+    database.ping()
     database.close()
