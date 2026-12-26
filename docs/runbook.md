@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when something breaks. Every scenario below was caused on purpose on 2026-12-24 and measured from outside AWS with about 2 requests per second.
+What to do when something breaks. Every scenario below was caused on purpose on 2026-12-24 (6 on 2026-12-26) and measured from outside AWS with about 2 requests per second.
 
 ## Where to look first
 
@@ -31,6 +31,7 @@ aws ssm start-session --profile phishing --target INSTANCE_ID
 | Server terminated | 9 of 642 | about 3 minutes | Auto Scaling |
 | App stopped on one server | 13 of 699 | about 3.5 minutes | Auto Scaling |
 | Database blocked | history only, scanning worked | after the rule was restored | `terraform apply` |
+| Database blocked, with the cache | 0 because of the database, the history showed the last copy | after the rule was restored | `terraform apply` |
 | Database failover | 2 of 752 | about 1 minute | RDS Multi-AZ |
 | High load, 1,139 requests per second | 0 of 546,630 | third server after about 6 minutes | Auto Scaling |
 
@@ -95,9 +96,22 @@ We needed three attempts, and the first conclusion was wrong:
 - **Lesson:** before blaming the servers, compare the response time measured by the load balancer with the time measured by the client.
 - Two processes are still better: at about 590 requests per second the median server response was 17 ms instead of 29 ms.
 
+## 6. The database is unreachable, with the cache
+
+The same failure as in 3, after ElastiCache was added. The rule was removed for 8.5 minutes and the app was restarted on each server, because open connections are not cut.
+
+| | Without the cache (3) | With the cache |
+|---|---|---|
+| `/history` | 503 | 200 with the last copy, in 32 of 32 requests |
+| What the user sees | An error | The list, its time, and a note that the database is unavailable |
+| Opening a single scan | 503 | 503, only the list is copied |
+
+- **Side effect of the test:** 5 requests got a 502 while the app restarted. This was the restart, not the database.
+- **Found:** every request for the old copy took 3.2 seconds, because it first waited for the database again. The alarm `slow-responses` started.
+
 ## Known limits of the monitoring
 
 - **Scaling is slow by design.** A new server helped only 6 minutes after the load started. Short peaks must be handled by the servers that already run.
 - **Alarms are late.** The email arrived 2.5 to 3 minutes after the failure, when the replacement server was almost ready. The load balancer publishes metrics once a minute, and CloudWatch needs time to evaluate them.
 - **The database alarm depends on traffic.** It counts errors in the log, so without requests it returns to OK while the database is still down. A scheduled check of `/ready` would fix this.
-- **After the app stack is created, 8 emails with `OK` arrive.** This is the first state of each alarm, not a failure.
+- **After the app stack is created, 9 emails with `OK` arrive.** This is the first state of each alarm, not a failure.
