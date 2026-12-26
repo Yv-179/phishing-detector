@@ -142,6 +142,7 @@ Repeats 4 with the 5 second limit for dead connections. Half of the 960 requests
 | `/history` | 2 requests hung | 480 of 480 answered, 27 with the old copy |
 | Alarm | none | `database-errors` after about 1.5 minutes, back to OK a minute later |
 
+- **Zones:** the primary moved back from `eu-north-1b` to `eu-north-1a`. RDS showed the new zone only a few minutes later.
 - **Why it is better:** the operating system closes a connection to the old primary after 5 seconds without an answer, and the pool opens a new one.
 - **The numbers are not a direct comparison:** the second test sent more requests that need the database, so it also saw more errors.
 
@@ -149,5 +150,5 @@ Repeats 4 with the 5 second limit for dead connections. Half of the 960 requests
 
 - **Scaling is slow by design.** A new server helped only 6 minutes after the load started. Short peaks must be handled by the servers that already run.
 - **Alarms are late.** The email arrived 2.5 to 3 minutes after the failure, when the replacement server was almost ready. The load balancer publishes metrics once a minute, and CloudWatch needs time to evaluate them.
-- **An alarm can stay on after the problem is over.** The error alarms get no data when nobody uses the site, and then keep the last state for several minutes. The database and cache alarms do not have this problem, because the servers check both every 20 seconds.
+- **An alarm can stay on after the problem is over.** The load balancer sends no 5XX data while there are no errors, so these alarms kept the last state for about 6 minutes. The database and cache alarms do not have this problem, because the servers check both every 20 seconds.
 - **After the app stack is created, 9 emails with `OK` arrive.** This is the first state of each alarm, not a failure.
