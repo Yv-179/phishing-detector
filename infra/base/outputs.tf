@@ -24,6 +24,15 @@ output "public_subnet_ids" {
   value = aws_subnet.public[*].id
 }
 
+output "app_subnet_ids" {
+  value = aws_subnet.app[*].id
+}
+
+output "app_route_table_ids" {
+  description = "Same order as app_subnet_ids and public_subnet_ids: one per zone"
+  value       = aws_route_table.app[*].id
+}
+
 output "alb_security_group_id" {
   value = aws_security_group.alb.id
 }

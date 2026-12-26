@@ -69,7 +69,7 @@ resource "aws_autoscaling_group" "app" {
   name                = local.name
   min_size            = var.min_servers
   max_size            = var.max_servers
-  vpc_zone_identifier = local.base.public_subnet_ids
+  vpc_zone_identifier = local.base.app_subnet_ids
   target_group_arns   = [aws_lb_target_group.app.arn]
 
   # Replace a server when the load balancer check fails, not only when the machine dies
@@ -94,12 +94,13 @@ resource "aws_autoscaling_group" "app" {
     }
   }
 
-  # The servers need their permissions and the listener from the first second
+  # The servers need their permissions, the listener and a way out from the first second
   depends_on = [
     aws_iam_role_policy.app,
     aws_iam_role_policy_attachment.ssm,
     aws_iam_role_policy_attachment.cloudwatch,
     aws_lb_listener.http,
+    aws_route.nat,
   ]
 }
 

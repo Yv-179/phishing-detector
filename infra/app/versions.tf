@@ -1,5 +1,5 @@
-# App stack: load balancer, servers and their permissions.
-# Fast to create and destroy. It reads the network and database details from the base stack.
+# App stack: load balancer, NAT Gateways, servers and their permissions.
+# Fast to create and destroy. Holds everything that is only needed while the site runs. It reads the network and database details from the base stack.
 
 terraform {
   required_version = ">= 1.10"

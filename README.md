@@ -21,10 +21,11 @@ flowchart TB
     subgraph vpc["VPC, eu-north-1"]
         alb["Application Load Balancer<br/>port 80"]
         subgraph servers["Auto Scaling Group"]
-            ec2a["EC2 t4g.micro<br/>public subnet, zone a"]
-            ec2b["EC2 t4g.micro<br/>public subnet, zone b"]
+            ec2a["EC2 t4g.micro<br/>private subnet, zone a"]
+            ec2b["EC2 t4g.micro<br/>private subnet, zone b"]
         end
-        subgraph private["Private subnets"]
+        nat["NAT Gateways<br/>one in each zone, outbound only"]
+        subgraph private["Database subnets, no internet route"]
             db[("RDS PostgreSQL<br/>primary")]
             standby[("RDS standby<br/>other zone")]
         end
@@ -45,9 +46,10 @@ flowchart TB
     ec2a -->|port 5432, TLS| db
     ec2b -->|port 5432, TLS| db
     db -.->|replication| standby
-    servers -.-> ecr
-    servers -.-> secret
-    servers -.->|CloudWatch Agent| cw
+    servers -.-> nat
+    nat -.-> ecr
+    nat -.-> secret
+    nat -.->|CloudWatch Agent| cw
     cw --> sns
     gmail -->|HTTPS| api --> fn
     fn -.-> cw
@@ -57,7 +59,7 @@ flowchart TB
 - **Servers:** run the app in a container. They are replaced automatically when they fail, and a third one starts when the average CPU passes 60%.
 - **Database:** keeps the scan history. Both servers read the same data.
 - **Gmail add-on:** scans the open email through its own small API. It does not touch the servers or the database, and saves nothing.
-- **Access:** only the load balancer can reach the servers, and only the servers can reach the database. There is no SSH, shell access goes through SSM Session Manager.
+- **Access:** only the load balancer can reach the servers, and only the servers can reach the database. The servers have no public address and go out through a NAT Gateway. There is no SSH, shell access goes through SSM Session Manager.
 
 ## What it detects
 
@@ -134,7 +136,7 @@ The Gmail add-on is optional and needs a few steps in Google. See [its guide](do
 ./scripts/push_image.sh
 ```
 
-**4. Create the app stack:** load balancer, servers, dashboard and alarms.
+**4. Create the app stack:** load balancer, NAT Gateways, servers, dashboard and alarms.
 
 ```bash
 terraform -chdir=infra/app init
@@ -161,16 +163,17 @@ The command ends when both servers are healthy, and prints the address of the si
 
 ## Cost
 
-About $2.4 per day while everything runs, covered by the credits of the AWS Free plan. Prices are for eu-north-1.
+About $4.5 per day while everything runs, covered by the credits of the AWS Free plan. Prices are for eu-north-1.
 
 | Resource | Price per hour |
 |---|---|
 | 2 EC2 t4g.micro | $0.017 |
 | RDS db.t4g.micro, Multi-AZ | $0.033 |
-| Public IPv4 addresses, 2 servers and 2 for the load balancer | $0.020 |
+| 2 NAT Gateways | $0.092, plus $0.046 per GB |
+| Public IPv4 addresses, 2 for the load balancer and 2 for the NAT Gateways | $0.020 |
 | Load balancer | about $0.024, plus a small amount for traffic |
 
-There is no NAT Gateway. A budget sends an email at $5, $10 and $20.
+The NAT Gateways are half of the price and belong to the app stack, so they stop costing money when it is destroyed. A budget sends an email at $5, $10 and $20.
 
 ## Remove everything
 

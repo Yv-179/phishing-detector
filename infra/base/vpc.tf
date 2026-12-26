@@ -1,5 +1,7 @@
 # One network in two Availability Zones.
-# Public subnets: load balancer and servers. Private subnets: database only.
+# Public subnets: load balancer and NAT Gateways.
+# App subnets: servers. They have no public address.
+# Private subnets: database only, with no internet route at all.
 
 data "aws_availability_zones" "available" {
   state = "available"
@@ -23,15 +25,12 @@ resource "aws_internet_gateway" "main" {
   tags = { Name = var.name }
 }
 
-# The servers sit in public subnets because there is no NAT Gateway (cost). They need
-# outbound access to AWS services. The security groups block direct inbound traffic.
 resource "aws_subnet" "public" {
   count = length(local.azs)
 
-  vpc_id                  = aws_vpc.main.id
-  availability_zone       = local.azs[count.index]
-  cidr_block              = "10.0.${count.index}.0/24"
-  map_public_ip_on_launch = true
+  vpc_id            = aws_vpc.main.id
+  availability_zone = local.azs[count.index]
+  cidr_block        = "10.0.${count.index}.0/24"
 
   tags = { Name = "${var.name}-public-${local.azs[count.index]}" }
 }
@@ -52,6 +51,33 @@ resource "aws_route_table_association" "public" {
 
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
+}
+
+resource "aws_subnet" "app" {
+  count = length(local.azs)
+
+  vpc_id            = aws_vpc.main.id
+  availability_zone = local.azs[count.index]
+  cidr_block        = "10.0.${count.index + 20}.0/24"
+
+  tags = { Name = "${var.name}-app-${local.azs[count.index]}" }
+}
+
+# One table per zone, so each zone uses its own NAT Gateway. The app stack creates the
+# gateways and adds the routes, because a gateway costs money for every hour it exists.
+resource "aws_route_table" "app" {
+  count = length(local.azs)
+
+  vpc_id = aws_vpc.main.id
+
+  tags = { Name = "${var.name}-app-${local.azs[count.index]}" }
+}
+
+resource "aws_route_table_association" "app" {
+  count = length(local.azs)
+
+  subnet_id      = aws_subnet.app[count.index].id
+  route_table_id = aws_route_table.app[count.index].id
 }
 
 resource "aws_subnet" "private" {

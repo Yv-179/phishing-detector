@@ -28,7 +28,9 @@ Each decision with its reason, its price and what a production system would do d
 |---|---|---|
 | Security groups refer to each other | Load balancer to servers to database. It stays correct when servers and their addresses change | None |
 | No SSH. SSM Session Manager instead | No open port and no key files. Access is controlled by IAM | Needs outbound access to AWS |
-| Servers in public subnets, without a NAT Gateway | They need outbound access to ECR, SSM and CloudWatch. Direct inbound traffic is blocked by the security group | A mistake in a security group would expose them. Production: private subnets with NAT or VPC endpoints |
+| Servers in private subnets, behind a NAT Gateway | They need outbound access to ECR, SSM and CloudWatch, but nobody from the internet has a way in. A mistake in a security group does not expose them | NAT Gateways are the most expensive part. Production could add VPC endpoints, so traffic to AWS services does not use the NAT |
+| One NAT Gateway in each zone | With a single one, a failure of its zone would also cut off the servers in the other zone, for example from the database password | Twice the price of one |
+| NAT Gateways in the app stack | They cost money every hour, so they are removed together with the servers | They are created again in every demo |
 | Database in private subnets | No route to the internet, in either direction | None |
 | Password in Secrets Manager, created by RDS | It never appears in the code or in the Terraform state, and it is rotated every 7 days | The app reads it for every new connection |
 | The app checks the certificate of the database | Encryption alone does not prove who is on the other side | The certificate file is part of the image |
