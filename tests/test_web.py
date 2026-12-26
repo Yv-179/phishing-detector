@@ -2,12 +2,14 @@
 
 import json
 import logging
+import time
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main
 from app.db import DatabaseUnavailable
 from app.logs import JsonFormatter
 from app.main import MAX_EMAIL_BYTES, create_app
@@ -121,6 +123,14 @@ def test_large_file_is_rejected(client):
 
 def test_upload_without_a_declared_size_is_rejected(client):
     assert client.post("/scan", content=iter([b"chunk"])).status_code == 411
+
+
+def test_a_database_failure_is_reported_without_any_request(database, caplog, monkeypatch):
+    monkeypatch.setattr(main, "CHECK_SECONDS", 0.01)
+    database.is_down = True
+    with TestClient(create_app(database, "server-1")):
+        time.sleep(0.2)
+    assert caplog.messages.count("database_unavailable") >= 2  # it keeps checking
 
 
 def test_unknown_scan_returns_404(client):

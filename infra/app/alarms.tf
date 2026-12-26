@@ -70,7 +70,7 @@ locals {
       dimensions   = {}
       statistic    = "Sum"
       comparison   = "GreaterThanOrEqualToThreshold"
-      threshold    = 3
+      threshold    = 5 # each of the 4 processes checks 3 times a minute, so one short failure is not enough
       minutes      = 1
       missing_data = "notBreaching"
     }
@@ -81,7 +81,7 @@ locals {
       dimensions   = {}
       statistic    = "Sum"
       comparison   = "GreaterThanOrEqualToThreshold"
-      threshold    = 3
+      threshold    = 5
       minutes      = 1
       missing_data = "notBreaching"
     }

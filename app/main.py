@@ -1,5 +1,6 @@
 """FastAPI application: upload an email, see the result, browse the history."""
 
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -27,6 +28,7 @@ BASE = Path(__file__).parent
 MAX_EMAIL_BYTES = 5 * 1024 * 1024
 MAX_REQUEST_BYTES = MAX_EMAIL_BYTES + 10_000  # room for the form around the file
 MAX_ID = 2**63 - 1
+CHECK_SECONDS = 20
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; form-action 'self'",
@@ -47,11 +49,29 @@ def build_app() -> FastAPI:
 def create_app(database: Database, server_name: str, cache=None) -> FastAPI:
     saved_scans = History(database, cache)
 
+    def check_dependencies() -> None:
+        try:
+            database.ping()
+        except DatabaseUnavailable as error:
+            log(logging.ERROR, "database_unavailable", path="background check", reason=str(error))
+        saved_scans.ping()
+
+    async def keep_checking() -> None:
+        """Report a failure even when nobody uses the site. The alarms count these events."""
+        while True:
+            await asyncio.sleep(CHECK_SECONDS)
+            try:
+                await asyncio.to_thread(check_dependencies)
+            except Exception:  # one bad check must not stop the next ones
+                log(logging.ERROR, "unhandled_error", exc_info=True, path="background check")
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         database.open()
+        checks = asyncio.create_task(keep_checking())
         log(logging.INFO, "app_started")
         yield
+        checks.cancel()
         database.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

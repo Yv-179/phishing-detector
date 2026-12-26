@@ -1,6 +1,7 @@
 """Tests for the cached history. The last one needs a real cache (docker compose)."""
 
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 import redis
 from fastapi.testclient import TestClient
 
-from app import cache
+from app import cache, main
 from app.main import create_app
 from tests.test_web import FakeDatabase, upload
 
@@ -29,6 +30,9 @@ class FakeCache:
     def get(self, key):
         self._check()
         return self.values.get(key)
+
+    def ping(self):
+        self._check()
 
     def set(self, key, value, ex):
         self._check()
@@ -85,6 +89,19 @@ def test_history_works_when_the_database_is_down(client, database, monkeypatch, 
     assert "database_unavailable" in caplog.messages  # the alarm counts this event
 
 
+def test_only_one_request_waits_for_a_database_that_is_down(client, database, monkeypatch, caplog):
+    upload(client, RAW)
+    expire(monkeypatch)
+    monkeypatch.setattr(cache, "PAUSE_SECONDS", 0.25)
+    database.is_down = True
+    for _ in range(3):
+        assert "The database is unavailable" in client.get("/history").text
+    assert caplog.messages.count("database_unavailable") == 1
+    database.is_down = False
+    time.sleep(0.3)
+    assert "The database is unavailable" not in client.get("/history").text
+
+
 def test_history_works_when_the_cache_is_down(client, store, caplog):
     store.is_down = True
     upload(client, RAW)
@@ -94,6 +111,14 @@ def test_history_works_when_the_cache_is_down(client, store, caplog):
     assert "service@paypa1.com" in page.text and "unavailable" not in page.text
     assert caplog.messages.count("cache_unavailable") == 1
     assert store.calls == calls  # paused, so this request did not wait for the cache
+
+
+def test_a_cache_failure_is_reported_without_any_request(database, store, caplog, monkeypatch):
+    monkeypatch.setattr(main, "CHECK_SECONDS", 0.01)
+    store.is_down = True
+    with TestClient(create_app(database, "server-1", store)):
+        time.sleep(0.2)
+    assert "cache_unavailable" in caplog.messages
 
 
 def test_both_down_is_an_error(client, database, store):

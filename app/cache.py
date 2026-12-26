@@ -6,7 +6,7 @@ The cache is only a copy. When it is down, the history is read from the database
 import json
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 import redis
@@ -19,7 +19,7 @@ from app.logs import log
 KEY = "history:v1"
 FRESH_SECONDS = 10  # newer than this: answer without asking the database
 KEEP_SECONDS = 24 * 60 * 60  # older copies are used only while the database is down
-PAUSE_SECONDS = 10  # after a cache error, do not make every request wait for it
+PAUSE_SECONDS = 10  # after an error, do not make every request wait for the same failure
 
 
 def connect(url: str) -> redis.Redis:
@@ -45,19 +45,23 @@ class History:
         self._database = database
         self._client = client
         self._paused_until = 0.0
+        self._database_paused_until = 0.0
 
     def recent(self) -> HistoryPage:
         cached = self._read()
         if cached and time.time() - cached.saved_at.timestamp() < FRESH_SECONDS:
             return cached
+        if cached and time.monotonic() < self._database_paused_until:
+            return replace(cached, source="stale_cache")
         try:
             return self.refresh()
         except DatabaseUnavailable as error:
             if cached is None:
                 raise
+            self._database_paused_until = time.monotonic() + PAUSE_SECONDS
             # Same event as without a cache, so the database alarm still works
             log(logging.ERROR, "database_unavailable", path="/history", reason=str(error))
-            return HistoryPage(cached.scans, "stale_cache", cached.saved_at)
+            return replace(cached, source="stale_cache")
 
     def refresh(self) -> HistoryPage:
         """Read from the database and update the copy. Also called after every scan."""
@@ -65,6 +69,10 @@ class History:
         page = HistoryPage(self._database.recent(), "database", saved_at)
         self._write(page)
         return page
+
+    def ping(self) -> None:
+        """Log an error when the cache cannot be reached."""
+        self._call(lambda client: client.ping())
 
     def _read(self) -> HistoryPage | None:
         text = self._call(lambda client: client.get(KEY))
