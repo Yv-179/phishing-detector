@@ -74,6 +74,17 @@ locals {
       minutes      = 1
       missing_data = "notBreaching"
     }
+    cache-errors = {
+      description  = "The application cannot reach the cache. The history is read from the database."
+      namespace    = local.metric_namespace
+      metric       = "CacheErrors"
+      dimensions   = {}
+      statistic    = "Sum"
+      comparison   = "GreaterThanOrEqualToThreshold"
+      threshold    = 3
+      minutes      = 1
+      missing_data = "notBreaching"
+    }
     cpu-high = {
       description  = "CPU stays above 80% although scaling starts at 60%. The maximum may be too low."
       namespace    = "AWS/EC2"

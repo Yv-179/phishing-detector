@@ -35,6 +35,7 @@ docker run -d --name app --restart always \
   --env DB_NAME=${db_name} \
   --env DB_USER=${db_user} \
   --env DB_SECRET_ARN='${db_secret_arn}' \
+  --env CACHE_URL=${cache_url} \
   --env SERVER_NAME="$SERVER_NAME" \
   --env LOG_FILE=/var/log/phishing/app.log \
   ${image}

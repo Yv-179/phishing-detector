@@ -24,6 +24,7 @@ resource "aws_launch_template" "app" {
     db_name       = local.base.db_name
     db_user       = local.base.db_user
     db_secret_arn = local.base.db_secret_arn
+    cache_url     = local.base.cache_url
     agent_config = templatefile("${path.module}/cloudwatch-agent.json", {
       app_log_group    = aws_cloudwatch_log_group.app.name
       boot_log_group   = aws_cloudwatch_log_group.boot.name

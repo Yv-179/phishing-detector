@@ -15,6 +15,7 @@ class Settings:
     db_port: int = 5432
     db_sslmode: str = "verify-full"  # encrypt, and check that this is really our database
     db_sslrootcert: str = "/srv/rds-ca.pem"
+    cache_url: str | None = None  # without it, the history is always read from the database
     server_name: str = "local"
     log_file: str | None = None
 
@@ -31,6 +32,7 @@ def load_settings() -> Settings:
         db_secret_arn=env.get("DB_SECRET_ARN") or None,
         db_port=int(env.get("DB_PORT", "5432")),
         db_sslmode=env.get("DB_SSLMODE", Settings.db_sslmode),
+        cache_url=env.get("CACHE_URL") or None,
         server_name=env.get("SERVER_NAME") or socket.gethostname(),
         log_file=env.get("LOG_FILE") or None,
     )

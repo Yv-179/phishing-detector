@@ -74,6 +74,15 @@ output "db_secret_arn" {
   value       = aws_db_instance.main.master_user_secret[0].secret_arn
 }
 
+output "cache_url" {
+  description = "rediss means Redis over TLS"
+  value       = "rediss://${aws_elasticache_replication_group.main.primary_endpoint_address}:${local.cache_port}"
+}
+
+output "cache_node_id" {
+  value = one(aws_elasticache_replication_group.main.member_clusters)
+}
+
 output "alerts_topic_arn" {
   value = aws_sns_topic.alerts.arn
 }

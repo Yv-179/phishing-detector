@@ -9,11 +9,14 @@ services:
       DB_USER: phishing
       DB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env and set DB_PASSWORD}
       DB_SSLMODE: disable # local network only, AWS uses "verify-full"
+      CACHE_URL: redis://cache:6379 # AWS uses rediss, with TLS
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
+      cache:
+        condition: service_started
 
   db:
     image: postgres:17-alpine
@@ -29,6 +32,9 @@ services:
       timeout: 3s
       retries: 15
 
+  cache:
+    image: valkey/valkey:8.1-alpine
+
   tests:
     profiles: [test]
     build:
@@ -40,6 +46,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      cache:
+        condition: service_started
 
 volumes:
   db-data:

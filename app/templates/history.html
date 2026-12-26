@@ -2,6 +2,9 @@
 {% block title %}History - Phishing Detector{% endblock %}
 {% block content %}
 <h1>Scan history</h1>
+{% if stale_since %}
+<p class="warning" role="status">The database is unavailable. This is the list from {{ stale_since.strftime("%Y-%m-%d %H:%M") }} UTC, and single scans cannot be opened right now.</p>
+{% endif %}
 {% if scans %}
 <p class="lead">The latest {{ scans | length }} scans, newest first.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Scan history">

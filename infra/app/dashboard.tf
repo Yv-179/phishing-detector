@@ -86,6 +86,31 @@ locals {
         [local.metric_namespace, "Scans", "verdict", "phishing", { label = "Phishing", color = local.red }],
       ]
     },
+    {
+      title = "Where the history page came from"
+      stat  = "Sum"
+      metrics = [
+        [local.metric_namespace, "HistoryReads", "source", "cache", { label = "Cache", color = local.green }],
+        [local.metric_namespace, "HistoryReads", "source", "database", { label = "Database" }],
+        [local.metric_namespace, "HistoryReads", "source", "stale_cache", { label = "Old copy, database down", color = local.orange }],
+      ]
+    },
+    {
+      title = "Cache CPU and memory (%)"
+      stat  = "Average"
+      metrics = [
+        ["AWS/ElastiCache", "CPUUtilization", "CacheClusterId", local.base.cache_node_id, { label = "CPU" }],
+        ["AWS/ElastiCache", "DatabaseMemoryUsagePercentage", "CacheClusterId", local.base.cache_node_id, { label = "Memory" }],
+      ]
+    },
+    {
+      title = "Cache connections and errors"
+      stat  = "Maximum"
+      metrics = [
+        ["AWS/ElastiCache", "CurrConnections", "CacheClusterId", local.base.cache_node_id, { label = "Connections" }],
+        [local.metric_namespace, "CacheErrors", { label = "Errors seen by the app", stat = "Sum", color = local.red }],
+      ]
+    },
   ]
 }
 
@@ -125,7 +150,7 @@ resource "aws_cloudwatch_dashboard" "main" {
       [{
         type   = "log"
         x      = 0
-        y      = 21
+        y      = 3 + ceil(length(local.graphs) / 3) * 6
         width  = 24
         height = 6
         properties = {

@@ -28,6 +28,7 @@ flowchart TB
         subgraph private["Database subnets, no internet route"]
             db[("RDS PostgreSQL<br/>primary")]
             standby[("RDS standby<br/>other zone")]
+            cache[("ElastiCache Valkey<br/>copy of the history")]
         end
     end
 
@@ -46,6 +47,7 @@ flowchart TB
     ec2a -->|port 5432, TLS| db
     ec2b -->|port 5432, TLS| db
     db -.->|replication| standby
+    servers -->|port 6379, TLS| cache
     servers -.-> nat
     nat -.-> ecr
     nat -.-> secret
@@ -58,8 +60,9 @@ flowchart TB
 - **Load balancer:** sends requests only to servers that pass the `/health` check.
 - **Servers:** run the app in a container. They are replaced automatically when they fail, and a third one starts when the average CPU passes 60%.
 - **Database:** keeps the scan history. Both servers read the same data.
+- **Cache:** keeps a copy of the history page. The page still opens when the database is down, and opens without the cache too.
 - **Gmail add-on:** scans the open email through its own small API. It does not touch the servers or the database, and saves nothing.
-- **Access:** only the load balancer can reach the servers, and only the servers can reach the database. The servers have no public address and go out through a NAT Gateway. There is no SSH, shell access goes through SSM Session Manager.
+- **Access:** only the load balancer can reach the servers, and only the servers can reach the database and the cache. The servers have no public address and go out through a NAT Gateway. There is no SSH, shell access goes through SSM Session Manager.
 
 ## What it detects
 
@@ -100,7 +103,7 @@ python3 cli.py scan samples/phishing_paypal.eml
 python3 cli.py history
 ```
 
-Run all tests, including those that need a real PostgreSQL:
+Run all tests, including those that need a real PostgreSQL and a real cache:
 
 ```bash
 docker compose run --build --rm tests
@@ -118,7 +121,7 @@ Needs Docker, Terraform 1.10 or newer and AWS CLI 2.32 or newer.
 aws login --profile phishing
 ```
 
-**2. Create the base stack:** network, database, image registry, budget and alert topic. The database takes several minutes.
+**2. Create the base stack:** network, database, cache, image registry, budget and alert topic. The database takes several minutes.
 
 ```bash
 cp infra/base/example.tfvars infra/base/terraform.tfvars   # then fill in your values
@@ -163,17 +166,18 @@ The command ends when both servers are healthy, and prints the address of the si
 
 ## Cost
 
-About $4.5 per day while everything runs, covered by the credits of the AWS Free plan. Prices are for eu-north-1.
+About $4.9 per day while everything runs, covered by the credits of the AWS Free plan. Prices are for eu-north-1.
 
 | Resource | Price per hour |
 |---|---|
 | 2 EC2 t4g.micro | $0.017 |
 | RDS db.t4g.micro, Multi-AZ | $0.033 |
+| ElastiCache cache.t4g.micro, one node | $0.016 |
 | 2 NAT Gateways | $0.092, plus $0.046 per GB |
 | Public IPv4 addresses, 2 for the load balancer and 2 for the NAT Gateways | $0.020 |
 | Load balancer | about $0.024, plus a small amount for traffic |
 
-The NAT Gateways are half of the price and belong to the app stack, so they stop costing money when it is destroyed. A budget sends an email at $5, $10 and $20.
+The NAT Gateways are almost half of the price and belong to the app stack, so they stop costing money when it is destroyed. A budget sends an email at $5, $10 and $20.
 
 ## Remove everything
 
@@ -195,7 +199,7 @@ aws resourcegroupstaggingapi get-resources --profile phishing --region eu-north-
 | Folder | Content |
 |---|---|
 | `detector/` | The detection rules and the score, standard library only |
-| `app/` | FastAPI application, database access and logs |
+| `app/` | FastAPI application, database, cache and logs |
 | `gmail-addon/`, `gmail_api/` | The Gmail add-on and its Lambda function |
 | `infra/base/`, `infra/app/` | Terraform |
 | `scripts/` | Push an image, send load |

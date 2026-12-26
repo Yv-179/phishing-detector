@@ -1,6 +1,6 @@
 # Demo script
 
-About 20 minutes. The base stack (network, database, image) already exists. The app stack is created live.
+About 20 minutes. The base stack (network, database, cache, image) already exists. The app stack is created live.
 
 ## The day before
 

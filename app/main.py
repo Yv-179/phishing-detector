@@ -3,6 +3,7 @@
 import logging
 import time
 from contextlib import asynccontextmanager
+from datetime import UTC
 from pathlib import Path
 from typing import Annotated
 
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
+from app.cache import History, connect
 from app.config import load_settings
 from app.db import Database, DatabaseUnavailable
 from app.logs import log, setup_logging
@@ -37,10 +39,14 @@ def build_app() -> FastAPI:
     """Entry point for uvicorn."""
     settings = load_settings()
     setup_logging(settings.server_name, settings.log_file)
-    return create_app(Database(settings, password_source(settings)), settings.server_name)
+    database = Database(settings, password_source(settings))
+    cache = connect(settings.cache_url) if settings.cache_url else None
+    return create_app(database, settings.server_name, cache)
 
 
-def create_app(database: Database, server_name: str) -> FastAPI:
+def create_app(database: Database, server_name: str, cache=None) -> FastAPI:
+    saved_scans = History(database, cache)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         database.open()
@@ -148,6 +154,10 @@ def create_app(database: Database, server_name: str) -> FastAPI:
         )
         if scan_id is None:
             return result_page(request, result.to_dict(), saved=False)
+        try:
+            saved_scans.refresh()
+        except DatabaseUnavailable:
+            pass  # the scan itself is saved, and the next history request tries again
         # Redirect, so refreshing the page does not scan and save again
         return RedirectResponse(f"/scans/{scan_id}", status_code=303)
 
@@ -160,7 +170,12 @@ def create_app(database: Database, server_name: str) -> FastAPI:
 
     @app.get("/history")
     def history(request: Request):
-        return templates.TemplateResponse(request, "history.html", {"scans": database.recent()})
+        page = saved_scans.recent()
+        log(logging.INFO, "history", source=page.source)
+        context = {"scans": page.scans, "stale_since": None}
+        if page.source == "stale_cache":
+            context["stale_since"] = page.saved_at.astimezone(UTC)
+        return templates.TemplateResponse(request, "history.html", context)
 
     return app
 

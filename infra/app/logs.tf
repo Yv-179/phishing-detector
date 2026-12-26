@@ -30,6 +30,33 @@ resource "aws_cloudwatch_log_metric_filter" "database_errors" {
   }
 }
 
+resource "aws_cloudwatch_log_metric_filter" "cache_errors" {
+  name           = "cache-errors"
+  log_group_name = aws_cloudwatch_log_group.app.name
+  pattern        = "{ $.event = \"cache_unavailable\" }"
+
+  metric_transformation {
+    namespace     = local.metric_namespace
+    name          = "CacheErrors"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+# source: cache, database, or stale_cache while the database is down
+resource "aws_cloudwatch_log_metric_filter" "history" {
+  name           = "history"
+  log_group_name = aws_cloudwatch_log_group.app.name
+  pattern        = "{ $.event = \"history\" }"
+
+  metric_transformation {
+    namespace  = local.metric_namespace
+    name       = "HistoryReads"
+    value      = "1"
+    dimensions = { source = "$.source" }
+  }
+}
+
 resource "aws_cloudwatch_log_metric_filter" "scans" {
   name           = "scans"
   log_group_name = aws_cloudwatch_log_group.app.name

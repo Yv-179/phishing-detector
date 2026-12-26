@@ -13,6 +13,19 @@ Each decision with its reason, its price and what a production system would do d
 | Scanning works without the database | Scanning is the main job. A missing history should not stop it | Scans from that time are not saved, and the page says so |
 | New servers start before old ones stop | Deployments had no failed request in 679 requests | A third server runs for a few minutes |
 
+## Cache
+
+The load tests showed that the database is not a bottleneck: it stayed below 36% CPU. So the cache is here for reliability, not for speed.
+
+| Decision | Why | Price or limit |
+|---|---|---|
+| ElastiCache keeps a copy of the history page | When the database is down, the page shows the last copy and says so, instead of an error | Opening a single scan still needs the database |
+| A copy is used for 10 seconds, and replaced after every scan | A new scan appears at once, and many visitors cause one query | If two scans are saved at the same moment, one can appear up to 10 seconds late |
+| The app works without the cache | It waits at most half a second per attempt, then leaves the cache alone for 10 seconds and reads the database | Another failure to monitor, so it has its own alarm |
+| One node, no standby | Losing a copy is harmless | After a node failure there is no copy until it is replaced |
+| Valkey, not Redis OSS | Same protocol, open source, and 20% cheaper on ElastiCache | None |
+| TLS, and only the servers can connect | The list contains senders and subjects | No password on the cache. Production: sign in with IAM |
+
 ## Permissions
 
 | Decision | Why | Price or limit |
@@ -31,7 +44,7 @@ Each decision with its reason, its price and what a production system would do d
 | Servers in private subnets, behind a NAT Gateway | They need outbound access to ECR, SSM and CloudWatch, but nobody from the internet has a way in. A mistake in a security group does not expose them | NAT Gateways are the most expensive part. Production could add VPC endpoints, so traffic to AWS services does not use the NAT |
 | One NAT Gateway in each zone | With a single one, a failure of its zone would also cut off the servers in the other zone, for example from the database password | Twice the price of one |
 | NAT Gateways in the app stack | They cost money every hour, so they are removed together with the servers | They are created again in every demo |
-| Database in private subnets | No route to the internet, in either direction | None |
+| Database and cache in their own private subnets | No route to the internet, in either direction | None |
 | Password in Secrets Manager, created by RDS | It never appears in the code or in the Terraform state, and it is rotated every 7 days | The app reads it for every new connection |
 | The app checks the certificate of the database | Encryption alone does not prove who is on the other side | The certificate file is part of the image |
 | HTTP only, open to listed addresses only | A certificate needs a domain, and the site has no login | Production: domain, ACM certificate, HTTPS and login |
@@ -76,7 +89,3 @@ Each decision with its reason, its price and what a production system would do d
 | Scans from Gmail are not saved | They are real private emails | They do not appear in the history |
 
 More in the [add-on guide](gmail-addon.md).
-
-## Not done
-
-- **ElastiCache:** the database stayed below 36% CPU during the load tests, so a cache would add cost without solving a problem.
