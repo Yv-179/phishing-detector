@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when something breaks. Every scenario below was caused on purpose on 2026-12-24 (6 on 2026-12-26) and measured from outside AWS with about 2 requests per second.
+What to do when something breaks. Every scenario below was caused on purpose on 2026-12-24 (6 to 8 on 2026-12-26) and measured from outside AWS with about 2 requests per second (4 in test 8).
 
 ## Where to look first
 
@@ -32,7 +32,9 @@ aws ssm start-session --profile phishing --target INSTANCE_ID
 | App stopped on one server | 13 of 699 | about 3.5 minutes | Auto Scaling |
 | Database blocked | history only, scanning worked | after the rule was restored | `terraform apply` |
 | Database blocked, with the cache | 0 because of the database, the history showed the last copy | after the rule was restored | `terraform apply` |
+| Database blocked, no visitors | no requests, the alarm started by itself | after the rule was restored | `terraform apply` |
 | Database failover | 2 of 752 | about 1 minute | RDS Multi-AZ |
+| Second failover, after the fix | 32 of 960, none longer than 6 seconds | about 20 seconds | RDS Multi-AZ |
 | High load, 1,139 requests per second | 0 of 546,630 | third server after about 6 minutes | Auto Scaling |
 
 ## 1. A server is terminated
@@ -68,7 +70,7 @@ Started with "Reboot with failover". The primary moved from `eu-north-1a` to `eu
 - **What happens:** RDS points the same DNS name to the standby. The app opens new connections to it.
 - **Action:** none.
 - **Found later in the log:** the client gave up after 8 seconds, but on the servers the two requests stayed open for 16 minutes (`duration_ms` of 963,383 and 960,990), waiting on connections to the old primary.
-- **Follow-up:** the app now gives up on dead connections after 5 seconds (`tcp_user_timeout`). This was not tested with a second failover yet.
+- **Follow-up:** the app now gives up on dead connections after 5 seconds (`tcp_user_timeout`). Tested in 8.
 
 ## 5. High load
 
@@ -108,10 +110,44 @@ The same failure as in 3, after ElastiCache was added. The rule was removed for 
 
 - **Side effect of the test:** 5 requests got a 502 while the app restarted. This was the restart, not the database.
 - **Found:** every request for the old copy took 3.2 seconds, because it first waited for the database again. The alarm `slow-responses` started.
+- **Fixed:** after one failure, each process shows the old copy at once and asks the database again only after 10 seconds.
+
+![Where the history page came from](screenshots/10-history-source.png)
+
+## 7. The database is unreachable and nobody uses the site
+
+The database alarm counts errors in the app log. At first only requests of visitors wrote them, so the alarm depended on traffic:
+
+| Situation | What the alarm did |
+|---|---|
+| The failure starts without visitors | Nothing to count, so it would not start |
+| Visitors leave during the failure (2026-12-24) | It returned to OK while the database was still down |
+| Visitors leave during the failure (2026-12-26, first test) | It stayed on, but only because CloudWatch had no new data |
+
+- **Fixed:** every process checks the database and the cache every 20 seconds and logs a failure.
+- **Test:** the database was blocked for 6 minutes without a single request.
+- **Result:** the alarm started after 2 minutes and 22 seconds, and stayed on until the database was back.
+- **Threshold:** 5 errors in a minute instead of 3. Four processes check at the same moment, so one short failure does not start the alarm.
+
+![Database errors in the three tests](screenshots/11-database-errors.png)
+
+## 8. Database failover, again
+
+Repeats 4 with the 5 second limit for dead connections. Half of the 960 requests opened a single scan, which always reads the database.
+
+| | First failover | Second failover |
+|---|---|---|
+| Longest request on the servers | 16 minutes | 5.5 seconds |
+| Opening a single scan | not measured | 503 for 17 seconds, 32 of 480 requests |
+| `/history` | 2 requests hung | 480 of 480 answered, 27 with the old copy |
+| Alarm | none | `database-errors` after about 1.5 minutes, back to OK a minute later |
+
+- **Why it is better:** the operating system closes a connection to the old primary after 5 seconds without an answer, and the pool opens a new one.
+- **The numbers are not a direct comparison:** the second test sent more requests that need the database, so it also saw more errors.
 
 ## Known limits of the monitoring
 
 - **Scaling is slow by design.** A new server helped only 6 minutes after the load started. Short peaks must be handled by the servers that already run.
 - **Alarms are late.** The email arrived 2.5 to 3 minutes after the failure, when the replacement server was almost ready. The load balancer publishes metrics once a minute, and CloudWatch needs time to evaluate them.
-- **The database alarm depends on traffic.** It counts errors in the log, so without requests it returns to OK while the database is still down. A scheduled check of `/ready` would fix this.
+- **An alarm can stay on after the problem is over.** The error alarms get no data when nobody uses the site, and then keep the last state for several minutes. The database and cache alarms do not have this problem, because the servers check both every 20 seconds.
 - **After the app stack is created, 9 emails with `OK` arrive.** This is the first state of each alarm, not a failure.

@@ -160,6 +160,7 @@ The command ends when both servers are healthy, and prints the address of the si
 | How much CPU and memory do they use? | Dashboard, Server CPU and Server memory and disk |
 | How many requests arrive? | Dashboard, Requests per minute |
 | Do requests succeed? | Dashboard, Responses by result. Separate alarms for errors from the app and from the load balancer |
+| Are the database and the cache reachable? | The servers check every 20 seconds. Alarms `database-errors` and `cache-errors` |
 | Where are the logs? | CloudWatch log groups `/phishing-detector/app` and `/phishing-detector/boot` |
 
 ![Dashboard after the failure tests](docs/screenshots/01-dashboard-traffic.jpg)

@@ -7,6 +7,7 @@ locals {
   asg = aws_autoscaling_group.app.name
   db  = local.base.db_identifier
 
+  blue   = "#1f77b4"
   green  = "#2ca02c"
   orange = "#ff7f0e"
   red    = "#d62728"
@@ -91,7 +92,7 @@ locals {
       stat  = "Sum"
       metrics = [
         [local.metric_namespace, "HistoryReads", "source", "cache", { label = "Cache", color = local.green }],
-        [local.metric_namespace, "HistoryReads", "source", "database", { label = "Database" }],
+        [local.metric_namespace, "HistoryReads", "source", "database", { label = "Database", color = local.blue }],
         [local.metric_namespace, "HistoryReads", "source", "stale_cache", { label = "Old copy, database down", color = local.orange }],
       ]
     },

@@ -1,6 +1,6 @@
 # Screenshots
 
-Taken on 2026-12-24, after the failures described in the [runbook](../runbook.md). Times in the graphs are UTC, two hours behind the times in the runbook.
+Taken on 2026-12-24, after the failures described in the [runbook](../runbook.md). Times in the graphs are UTC, two hours behind the times in the runbook. These dashboard pictures are from before the cache was added, so its three graphs are missing.
 
 ## Monitoring
 
@@ -15,6 +15,12 @@ Taken on 2026-12-24, after the failures described in the [runbook](../runbook.md
 
 **CPU alarm.** The red mark at the bottom is the time in the ALARM state.
 ![CPU alarm graph](06-cpu-alarm.jpg)
+
+**History with the cache** (2026-12-26). Orange is the old copy, shown while the database was blocked and during the failover.
+![Where the history page came from](10-history-source.png)
+
+**Database errors** (2026-12-26). In the second test there were no visitors, and the servers reported the failure by themselves.
+![Database errors in three tests](11-database-errors.png)
 
 ## Infrastructure
 

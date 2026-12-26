@@ -9,7 +9,7 @@ Each decision with its reason, its price and what a production system would do d
 | Two servers in two Availability Zones, in an Auto Scaling Group | One server or one zone can fail and the site keeps working. Failed servers are replaced without a person | Two small servers instead of one |
 | `health_check_type = "ELB"` | The default only notices a dead machine. This one also replaces a server on which the app stopped | A wrong health check could replace good servers |
 | `/health` does not check the database | If it did, a database failure would make every server look broken and Auto Scaling would replace them for nothing | A separate `/ready` path and an alarm cover the database |
-| Multi-AZ database | RDS keeps a standby in the second zone and switches to it. In our test, saved scans were kept and the site recovered in about a minute | Doubles the price of the database instance |
+| Multi-AZ database | RDS keeps a standby in the second zone and switches to it. In two tests, saved scans were kept. In the second one, reading from the database worked again after about 20 seconds | Doubles the price of the database instance |
 | Scanning works without the database | Scanning is the main job. A missing history should not stop it | Scans from that time are not saved, and the page says so |
 | New servers start before old ones stop | Deployments had no failed request in 679 requests | A third server runs for a few minutes |
 
@@ -21,7 +21,7 @@ The load tests showed that the database is not a bottleneck: it stayed below 36%
 |---|---|---|
 | ElastiCache keeps a copy of the history page | When the database is down, the page shows the last copy and says so, instead of an error | Opening a single scan still needs the database |
 | A copy is used for 10 seconds, and replaced after every scan | A new scan appears at once, and many visitors cause one query | If two scans are saved at the same moment, one can appear up to 10 seconds late |
-| The app works without the cache | It waits at most half a second per attempt, then leaves the cache alone for 10 seconds and reads the database | Another failure to monitor, so it has its own alarm |
+| The app works without the cache | It waits at most half a second per attempt, then leaves the cache alone for 10 seconds and reads the database. It treats a failed database the same way | Another failure to monitor, so it has its own alarm |
 | One node, no standby | Losing a copy is harmless | After a node failure there is no copy until it is replaced |
 | Valkey, not Redis OSS | Same protocol, open source, and 20% cheaper on ElastiCache | None |
 | TLS, and only the servers can connect | The list contains senders and subjects | No password on the cache. Production: sign in with IAM |
@@ -57,6 +57,8 @@ The load tests showed that the database is not a bottleneck: it stayed below 36%
 | JSON logs | CloudWatch can filter by field and turn log lines into metrics | Harder to read without a tool |
 | Logs contain the hash and the score, not the sender or subject | Emails are private | Use the hash to find a scan in the history |
 | CloudWatch Agent | EC2 does not report memory or application logs by itself | One more process on each server |
+| Every process checks the database and the cache every 20 seconds | The alarm must also work at night, when nobody uses the site | A few small queries a minute |
+| Give up on a dead database connection after 5 seconds | In the first failover, two requests waited 16 minutes for the old server. After the fix, the longest took 5.5 seconds | None noticed |
 | p95 response time in the alarm | An average hides the slowest requests | Sensitive when there is little traffic |
 | Missing data is good for 5XX and bad for healthy servers | Error metrics do not exist while there are no errors. A missing server count means that something is wrong | None |
 | Keep-alive of 65 seconds in the app | Longer than the 60 seconds of the load balancer. Otherwise the app could close a connection that is about to be reused, and the user would get a 502 | None |
